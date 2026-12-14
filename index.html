@@ -177,6 +177,12 @@
   <a href="#payHistory">Pay History</a>
   <a href="#contactButton">Contact</a>
 </nav>
+<section id="truckInstallPanel" hidden aria-labelledby="truckInstallHeading" style="margin:16px 20px;padding:16px;background:#fff7f7;border:2px solid #780000;border-radius:12px;text-align:center">
+  <h2 id="truckInstallHeading" style="margin:0 0 8px">Install My Truck Loads</h2>
+  <p id="truckInstallHelp" role="status">Install the app on your phone or computer for quick access to your load log.</p>
+  <div class="button-group"><button id="truckInstallButton" type="button">Install App</button><button id="truckInstallClose" type="button" class="secondary-button">Continue in Browser</button></div>
+</section>
+
 
 <section class="account-panel" aria-labelledby="accountHeading">
   <button type="button" class="panel-toggle" id="syncPanelToggle" aria-expanded="true" aria-controls="syncDetails" onclick="toggleSyncPanel()">
@@ -1305,6 +1311,41 @@ supabaseClient.auth.onAuthStateChange((_event, session) => {
 window.addEventListener('online', () => currentUser && pullCloudData());
 window.addEventListener('focus', () => currentUser && pullCloudData());
 paidFilter.onchange = loadEntries;
+</script>
+
+<script>
+// Installation is independent of the load log and account synchronization.
+(function(){
+  const panel=document.getElementById('truckInstallPanel');
+  const button=document.getElementById('truckInstallButton');
+  const help=document.getElementById('truckInstallHelp');
+  const close=document.getElementById('truckInstallClose');
+  const standalone=window.matchMedia('(display-mode: standalone)');
+  const requested=new URLSearchParams(location.search).get('install')==='1';
+  let deferred=null,installedThisSession=false,dismissed=false;
+  const installed=()=>installedThisSession||standalone.matches||navigator.standalone===true;
+  function instructions(){
+    const apple=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    help.textContent=apple?'On iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen.':'On Android or desktop: open the browser menu and select Install app or Add to Home screen (where supported). In Safari on Mac, choose File > Add to Dock.';
+  }
+  function sync(){
+    panel.hidden=!requested||dismissed||installed();
+    if(!panel.hidden){button.textContent=deferred?'Install App':'How to Install';if(!deferred)instructions();else help.textContent='Install My Truck Loads for quick access from your home screen or desktop.';}
+  }
+  window.addEventListener('beforeinstallprompt',event=>{if(requested&&!installed()&&!dismissed){event.preventDefault();deferred=event;sync();}});
+  window.addEventListener('appinstalled',()=>{installedThisSession=true;deferred=null;sync();});
+  if(standalone.addEventListener)standalone.addEventListener('change',sync);
+  else if(standalone.addListener)standalone.addListener(sync);
+  close.addEventListener('click',()=>{dismissed=true;deferred=null;sync();});
+  button.addEventListener('click',async()=>{
+    if(!deferred){instructions();return;}
+    const prompt=deferred;deferred=null;
+    try{await prompt.prompt();const result=await prompt.userChoice;if(result&&result.outcome==='accepted')installedThisSession=true;}catch{instructions();}
+    sync();
+  });
+  sync();
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
+})();
 </script>
 </body>
 </html>
